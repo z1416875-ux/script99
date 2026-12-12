@@ -45,7 +45,7 @@ local C = Color3.fromRGB
 local white = C(245, 245, 245)
 
 local state = {
-    Theme = "Amber",
+    Theme = "Gengar",
     Language = "English",
     Scale = 0.9,
     Background = "",
@@ -124,6 +124,7 @@ end
 LoadConfigs()
 
 local themes = {
+    Gengar = {30, 16, 48, 172, 98, 255, 255, 64, 100},
     Amber = {38, 32, 25, 255, 190, 65},
     Cars = {20, 32, 48, 70, 160, 255},
     Sakura = {55, 25, 48, 255, 145, 205},
@@ -137,7 +138,7 @@ local themes = {
 }
 
 local themeNames = {
-    "Amber", "Cars", "Sakura", "Flowers",
+    "Gengar", "Amber", "Cars", "Sakura", "Flowers",
     "Love", "Forest", "Winter", "Space",
     "Gamer", "Fire",
 }
@@ -220,6 +221,12 @@ local function Accent()
     return C(t[4], t[5], t[6])
 end
 
+local function Accent2()
+    local t = themes[state.Theme] or themes.Amber
+    if t[7] then return C(t[7], t[8], t[9]) end
+    return Accent():Lerp(white, .4)
+end
+
 local function BaseColor()
     local t = themes[state.Theme] or themes.Amber
     return C(t[1], t[2], t[3])
@@ -233,6 +240,34 @@ local function Tween(o, t, props)
     pcall(function()
         TweenService:Create(o, TweenInfo.new(t, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props):Play()
     end)
+end
+
+local function GengarFace(parent)
+    local z = (parent.ZIndex or 1) + 1
+    local function eye(x, rot)
+        local e = CreateObj("Frame", parent, {
+            AnchorPoint = Vector2.new(.5, .5),
+            Position = UDim2.fromScale(x, .4),
+            Size = UDim2.fromScale(.24, .13),
+            BackgroundColor3 = C(255, 60, 95),
+            BorderSizePixel = 0,
+            Rotation = rot,
+            ZIndex = z,
+        })
+        Round(e, 4)
+        return e
+    end
+    local e1, e2 = eye(.3, 22), eye(.7, -22)
+    local mouth = CreateObj("Frame", parent, {
+        AnchorPoint = Vector2.new(.5, .5),
+        Position = UDim2.fromScale(.5, .69),
+        Size = UDim2.fromScale(.62, .16),
+        BackgroundColor3 = C(250, 250, 250),
+        BorderSizePixel = 0,
+        ZIndex = z,
+    })
+    Round(mouth, 8)
+    return e1, e2, mouth
 end
 
 local gui = CreateObj("ScreenGui", pg, {
@@ -257,9 +292,9 @@ local sizeLimit = CreateObj("UISizeConstraint", win, {
     MinSize = Vector2.new(300, 220),
 })
 
-CreateObj("UIGradient", win, {
-    Rotation = 90,
-    Color = ColorSequence.new(C(255, 255, 255), C(195, 195, 195)),
+local winGradient = CreateObj("UIGradient", win, {
+    Rotation = 135,
+    Color = ColorSequence.new(C(255, 255, 255), Accent():Lerp(white, .55)),
 })
 
 local scale = CreateObj("UIScale", win, {
@@ -340,12 +375,7 @@ CreateObj("UIGradient", logo, {
     Rotation = 45,
     Color = ColorSequence.new(C(255, 255, 255), C(165, 165, 165)),
 })
-local logoText = Text(logo, "NW", 14)
-logoText.Size = UDim2.fromScale(1, 1)
-logoText.Font = Enum.Font.GothamBlack
-logoText.TextColor3 = C(20, 20, 24)
-logoText.TextXAlignment = Enum.TextXAlignment.Center
-logoText.ZIndex = 5
+GengarFace(logo)
 
 local header = Text(win, 'NightWanderer <font size="12" color="rgb(150,150,165)">HUB  •  V4.1</font>', 18)
 header.RichText = true
@@ -361,10 +391,12 @@ local accentBar = CreateObj("Frame", win, {
     BorderSizePixel = 0,
     ZIndex = 3,
 })
-CreateObj("UIGradient", accentBar, {
+accentBar.BackgroundColor3 = C(255, 255, 255)
+local accentGrad = CreateObj("UIGradient", accentBar, {
+    Color = ColorSequence.new(Accent(), Accent2()),
     Transparency = NumberSequence.new({
         NumberSequenceKeypoint.new(0, 0),
-        NumberSequenceKeypoint.new(1, .9),
+        NumberSequenceKeypoint.new(1, .55),
     }),
 })
 
@@ -388,12 +420,11 @@ local nw = Button(gui, "NW")
 nw.Size = UDim2.fromOffset(54, 54)
 nw.Position = UDim2.fromScale(.03, .45)
 nw.BackgroundColor3 = Accent()
-nw.TextColor3 = C(20, 20, 24)
-nw.Font = Enum.Font.GothamBlack
-nw.TextSize = 16
+nw.Text = ""
 Round(nw, 27)
 nw.Visible = false
 nw.ZIndex = 100
+GengarFace(nw)
 
 local side = CreateObj("ScrollingFrame", win, {
     Position = UDim2.fromOffset(8, 54),
@@ -432,6 +463,20 @@ CreateObj("UIPadding", body, {
     PaddingLeft = UDim.new(0, 2),
     PaddingRight = UDim.new(0, 4),
 })
+
+local ghosts = {}
+for i = 1, 8 do
+    local lab = CreateObj("TextLabel", win, {
+        Size = UDim2.fromOffset(28, 28),
+        BackgroundTransparency = 1,
+        Text = (i % 2 == 0) and "👻" or "✦",
+        TextSize = 18 + (i * 5) % 12,
+        TextTransparency = .78,
+        TextColor3 = Accent(),
+        ZIndex = 1,
+    })
+    ghosts[i] = {label = lab, x = (i * .137) % 1, speed = .02 + ((i * 7) % 5) * .008, off = i * .17}
+end
 
 local function Layout(parent, gap)
     CreateObj("UIListLayout", parent, {
@@ -531,6 +576,11 @@ local function Section(name)
     })
     Round(section, 14)
 
+    CreateObj("UIGradient", section, {
+        Rotation = 120,
+        Color = ColorSequence.new(C(255, 255, 255), Accent():Lerp(white, .62)),
+    })
+
     CreateObj("UIStroke", section, {
         Color = Accent(),
         Transparency = .78,
@@ -559,7 +609,7 @@ local function Section(name)
     local mark = CreateObj("Frame", h, {
         Position = UDim2.new(0, -14, .5, -8),
         Size = UDim2.fromOffset(4, 16),
-        BackgroundColor3 = Accent(),
+        BackgroundColor3 = Accent2(),
         BorderSizePixel = 0,
         ZIndex = 5,
     })
@@ -1283,12 +1333,18 @@ end
 local function ApplyAppearance()
     win.BackgroundColor3 = WinColor()
     outline.Color = Accent()
-    accentBar.BackgroundColor3 = Accent()
+    accentBar.BackgroundColor3 = white
     toastStroke.Color = Accent()
     logo.BackgroundColor3 = Accent()
     nw.BackgroundColor3 = Accent()
     side.ScrollBarImageColor3 = Accent()
     body.ScrollBarImageColor3 = Accent()
+    winGradient.Color = ColorSequence.new(C(255, 255, 255), Accent():Lerp(white, .55))
+    accentGrad.Color = ColorSequence.new(Accent(), Accent2())
+    for i, g in ipairs(ghosts) do
+        g.label.TextColor3 = Accent()
+        g.label.Text = (state.Theme == "Gengar" and i % 2 == 0) and "👻" or "✦"
+    end
     scale.Scale = Get("Scale", .9)
     background.ImageTransparency = Get("Transparency", .65)
 
@@ -1301,7 +1357,7 @@ local function ApplyAppearance()
     local decor = {
         Cars = "🏎", Sakura = "🌸", Flowers = "🌷",
         Love = "♥", Forest = "🌲", Winter = "❄",
-        Space = "★", Gamer = "◆", Fire = "🔥",
+        Space = "★", Gamer = "◆", Fire = "🔥", Gengar = "👻",
     }
     local symbol = decor[state.Theme] or ""
     decorations.Text = string.rep(symbol .. "     ", 24)
@@ -1759,7 +1815,7 @@ render = function()
             local bar = CreateObj("Frame", b, {
                 Position = UDim2.new(0, -14, .5, -11),
                 Size = UDim2.fromOffset(4, 22),
-                BackgroundColor3 = Accent(),
+                BackgroundColor3 = Accent2(),
                 BorderSizePixel = 0,
                 ZIndex = 6,
             })
@@ -2195,7 +2251,7 @@ render = function()
         Toggle("RGB Border", "RGB")
         Toggle("Animated Decorations", "Animation")
         Action("Reset Appearance", function()
-            state.Theme = "Amber"
+            state.Theme = "Gengar"
             state.Scale = .9
             state.Background = ""
             state.RGB = false
@@ -2320,10 +2376,16 @@ local renderConnection = Run.RenderStepped:Connect(function(dt)
         end
     end
 
+    local tnow = os.clock()
+    for i, g in ipairs(ghosts) do
+        local y = 1.1 - ((tnow * g.speed + g.off) % 1.2)
+        g.label.Position = UDim2.new(g.x + math.sin(tnow * .8 + i) * .02, 0, y, 0)
+    end
+
     if state.RGB then
         local rgb = Color3.fromHSV(os.clock() % 5 / 5, .9, 1)
         outline.Color = rgb
-        accentBar.BackgroundColor3 = rgb
+        accentGrad.Color = ColorSequence.new(rgb, Accent2())
     else
         outline.Color = Accent()
     end
@@ -2385,6 +2447,18 @@ local function PlayIntro()
     })
     CreateObj("UICorner", glow, {CornerRadius = UDim.new(1, 0)})
 
+    local face = CreateObj("Frame", overlay, {
+        AnchorPoint = Vector2.new(.5, .5),
+        Position = UDim2.fromScale(.5, .25),
+        Size = UDim2.fromOffset(84, 84),
+        BackgroundColor3 = accent,
+        BorderSizePixel = 0,
+        ZIndex = 502,
+    })
+    Round(face, 42)
+    local faceScale = CreateObj("UIScale", face, {Scale = .1})
+    local eye1, eye2, mouth = GengarFace(face)
+
     local title = CreateObj("TextLabel", overlay, {
         AnchorPoint = Vector2.new(.5, .5),
         Position = UDim2.fromScale(.5, .42),
@@ -2404,7 +2478,7 @@ local function PlayIntro()
         Position = UDim2.fromScale(.5, .49),
         Size = UDim2.fromOffset(460, 24),
         BackgroundTransparency = 1,
-        Text = "V4.1",
+        Text = "V4.1  •  Gengar Edition",
         TextColor3 = white,
         Font = Enum.Font.GothamMedium,
         TextSize = 16,
@@ -2447,6 +2521,16 @@ local function PlayIntro()
     local function alive() return gui.Parent ~= nil and overlay.Parent ~= nil end
 
     -- поява
+    Tween(faceScale, .5, {Scale = 1})
+    task.delay(1, function()
+        if alive() then
+            Tween(eye1, .1, {Size = UDim2.fromScale(.24, .02)})
+            Tween(eye2, .1, {Size = UDim2.fromScale(.24, .02)})
+            task.wait(.14)
+            Tween(eye1, .12, {Size = UDim2.fromScale(.24, .13)})
+            Tween(eye2, .12, {Size = UDim2.fromScale(.24, .13)})
+        end
+    end)
     Tween(glow, .9, {Size = UDim2.fromOffset(340, 340)})
     Tween(title, .6, {TextTransparency = 0})
     Tween(titleScale, .6, {Scale = 1})
@@ -2480,6 +2564,10 @@ local function PlayIntro()
     Tween(status, .5, {TextTransparency = 1})
     Tween(barBg, .5, {BackgroundTransparency = 1})
     Tween(barFill, .5, {BackgroundTransparency = 1})
+    Tween(face, .5, {BackgroundTransparency = 1})
+    Tween(eye1, .5, {BackgroundTransparency = 1})
+    Tween(eye2, .5, {BackgroundTransparency = 1})
+    Tween(mouth, .5, {BackgroundTransparency = 1})
     task.wait(.5)
     if overlay.Parent then overlay:Destroy() end
 end
