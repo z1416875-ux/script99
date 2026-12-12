@@ -205,6 +205,11 @@ local function CreateObj(class, parent, props)
 end
 
 local function Round(o, n)
+    local c = o:FindFirstChildOfClass("UICorner")
+    if c then
+        c.CornerRadius = UDim.new(0, n or 9)
+        return
+    end
     CreateObj("UICorner", o, {
         CornerRadius = UDim.new(0, n or 9),
     })
@@ -218,6 +223,10 @@ end
 local function BaseColor()
     local t = themes[state.Theme] or themes.Amber
     return C(t[1], t[2], t[3])
+end
+
+local function WinColor()
+    return BaseColor():Lerp(C(0, 0, 0), .38)
 end
 
 local function Tween(o, t, props)
@@ -237,11 +246,16 @@ local win = CreateObj("Frame", gui, {
     AnchorPoint = Vector2.new(.5, .5),
     Position = UDim2.fromScale(.5, .5),
     Size = UDim2.fromScale(.86, .78),
-    BackgroundColor3 = BaseColor(),
+    BackgroundColor3 = WinColor(),
     BorderSizePixel = 0,
     Visible = true,
 })
 Round(win, 14)
+
+local sizeLimit = CreateObj("UISizeConstraint", win, {
+    MaxSize = Vector2.new(820, 520),
+    MinSize = Vector2.new(300, 220),
+})
 
 CreateObj("UIGradient", win, {
     Rotation = 90,
@@ -314,14 +328,35 @@ local function Button(parent, txt)
     return b
 end
 
-local header = Text(win, "NightWanderer HUB V4.1", 17)
-header.Size = UDim2.new(1, -125, 0, 42)
-header.Position = UDim2.fromOffset(12, 0)
+local logo = CreateObj("Frame", win, {
+    Position = UDim2.fromOffset(12, 6),
+    Size = UDim2.fromOffset(32, 32),
+    BackgroundColor3 = Accent(),
+    BorderSizePixel = 0,
+    ZIndex = 4,
+})
+Round(logo, 10)
+CreateObj("UIGradient", logo, {
+    Rotation = 45,
+    Color = ColorSequence.new(C(255, 255, 255), C(165, 165, 165)),
+})
+local logoText = Text(logo, "NW", 14)
+logoText.Size = UDim2.fromScale(1, 1)
+logoText.Font = Enum.Font.GothamBlack
+logoText.TextColor3 = C(20, 20, 24)
+logoText.TextXAlignment = Enum.TextXAlignment.Center
+logoText.ZIndex = 5
+
+local header = Text(win, 'NightWanderer <font size="12" color="rgb(150,150,165)">HUB  •  V4.1</font>', 18)
+header.RichText = true
+header.Font = Enum.Font.GothamBold
+header.Size = UDim2.new(1, -190, 0, 44)
+header.Position = UDim2.fromOffset(54, 0)
 header.Active = true
 
 local accentBar = CreateObj("Frame", win, {
-    Position = UDim2.fromOffset(12, 42),
-    Size = UDim2.new(1, -24, 0, 2),
+    Position = UDim2.fromOffset(14, 45),
+    Size = UDim2.new(1, -28, 0, 2),
     BackgroundColor3 = Accent(),
     BorderSizePixel = 0,
     ZIndex = 3,
@@ -329,48 +364,73 @@ local accentBar = CreateObj("Frame", win, {
 CreateObj("UIGradient", accentBar, {
     Transparency = NumberSequence.new({
         NumberSequenceKeypoint.new(0, 0),
-        NumberSequenceKeypoint.new(1, .85),
+        NumberSequenceKeypoint.new(1, .9),
     }),
 })
 
-local mini = Button(win, "-")
-mini.Size = UDim2.fromOffset(36, 30)
-mini.Position = UDim2.new(1, -116, 0, 6)
+local function Dot(txt, x, color)
+    local b = Button(win, txt)
+    b.Size = UDim2.fromOffset(26, 26)
+    b.Position = UDim2.new(1, x, 0, 9)
+    b.BackgroundColor3 = color
+    b.TextColor3 = C(25, 25, 30)
+    b.TextSize = 15
+    b.Font = Enum.Font.GothamBold
+    Round(b, 13)
+    return b
+end
 
-local full = Button(win, "[ ]")
-full.Size = UDim2.fromOffset(36, 30)
-full.Position = UDim2.new(1, -76, 0, 6)
-
-local close = Button(win, "X")
-close.Size = UDim2.fromOffset(32, 30)
-close.Position = UDim2.new(1, -36, 0, 6)
+local close = Dot("×", -38, C(255, 95, 87))
+local full = Dot("+", -70, C(40, 200, 64))
+local mini = Dot("–", -102, C(255, 189, 46))
 
 local nw = Button(gui, "NW")
-nw.Size = UDim2.fromOffset(56, 50)
+nw.Size = UDim2.fromOffset(54, 54)
 nw.Position = UDim2.fromScale(.03, .45)
+nw.BackgroundColor3 = Accent()
+nw.TextColor3 = C(20, 20, 24)
+nw.Font = Enum.Font.GothamBlack
+nw.TextSize = 16
+Round(nw, 27)
 nw.Visible = false
 nw.ZIndex = 100
 
 local side = CreateObj("ScrollingFrame", win, {
-    Position = UDim2.fromOffset(8, 46),
-    Size = UDim2.new(.27, -10, 1, -54),
-    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(8, 54),
+    Size = UDim2.new(.27, -10, 1, -62),
+    BackgroundColor3 = C(0, 0, 0),
+    BackgroundTransparency = .6,
     BorderSizePixel = 0,
     ScrollBarThickness = 3,
+    ScrollBarImageColor3 = Accent(),
     AutomaticCanvasSize = Enum.AutomaticSize.Y,
     CanvasSize = UDim2.new(),
     ZIndex = 2,
 })
+Round(side, 14)
+CreateObj("UIPadding", side, {
+    PaddingTop = UDim.new(0, 6),
+    PaddingBottom = UDim.new(0, 6),
+    PaddingLeft = UDim.new(0, 6),
+    PaddingRight = UDim.new(0, 6),
+})
 
 local body = CreateObj("ScrollingFrame", win, {
-    Position = UDim2.new(.28, 0, 0, 46),
-    Size = UDim2.new(.72, -8, 1, -54),
+    Position = UDim2.new(.28, 0, 0, 54),
+    Size = UDim2.new(.72, -8, 1, -62),
     BackgroundTransparency = 1,
     BorderSizePixel = 0,
     ScrollBarThickness = 4,
+    ScrollBarImageColor3 = Accent(),
     AutomaticCanvasSize = Enum.AutomaticSize.Y,
     CanvasSize = UDim2.new(),
     ZIndex = 2,
+})
+CreateObj("UIPadding", body, {
+    PaddingTop = UDim.new(0, 2),
+    PaddingBottom = UDim.new(0, 6),
+    PaddingLeft = UDim.new(0, 2),
+    PaddingRight = UDim.new(0, 4),
 })
 
 local function Layout(parent, gap)
@@ -445,6 +505,7 @@ local fullscreen = false
 
 full.Activated:Connect(function()
     fullscreen = not fullscreen
+    sizeLimit.MaxSize = fullscreen and Vector2.new(4096, 4096) or Vector2.new(820, 520)
     win.Size = fullscreen
         and UDim2.fromScale(.98, .94)
         or UDim2.fromScale(.86, .78)
@@ -452,7 +513,9 @@ end)
 
 local function Clear(parent)
     for _, o in ipairs(parent:GetChildren()) do
-        o:Destroy()
+        if not (o:IsA("UICorner") or o:IsA("UIPadding") or o:IsA("UIStroke")) then
+            o:Destroy()
+        end
     end
 end
 
@@ -460,35 +523,61 @@ local function Section(name)
     section = CreateObj("Frame", body, {
         Size = UDim2.new(.98, 0, 0, 0),
         AutomaticSize = Enum.AutomaticSize.Y,
-        BackgroundColor3 = BaseColor():Lerp(white, .12),
-        BackgroundTransparency = .14,
+        BackgroundColor3 = BaseColor():Lerp(C(0, 0, 0), .2),
+        BackgroundTransparency = .2,
         BorderSizePixel = 0,
         LayoutOrder = #body:GetChildren(),
         ZIndex = 2,
     })
-    Round(section, 12)
+    Round(section, 14)
+
+    CreateObj("UIStroke", section, {
+        Color = Accent(),
+        Transparency = .78,
+        Thickness = 1,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+    })
 
     CreateObj("UIPadding", section, {
-        PaddingTop = UDim.new(0, 7),
-        PaddingBottom = UDim.new(0, 8),
-        PaddingLeft = UDim.new(0, 7),
-        PaddingRight = UDim.new(0, 7),
+        PaddingTop = UDim.new(0, 8),
+        PaddingBottom = UDim.new(0, 9),
+        PaddingLeft = UDim.new(0, 8),
+        PaddingRight = UDim.new(0, 8),
     })
 
     Layout(section, 6)
 
-    local h = Button(section, name .. "     ^")
-    h.Size = UDim2.new(1, 0, 0, 36)
+    local h = Button(section, name)
+    h.Size = UDim2.new(1, 0, 0, 34)
     h.BackgroundTransparency = 1
     h.TextColor3 = Accent()
+    h.Font = Enum.Font.GothamBold
+    h.TextSize = 15
     h.TextXAlignment = Enum.TextXAlignment.Left
+    CreateObj("UIPadding", h, {PaddingLeft = UDim.new(0, 14)})
+
+    local mark = CreateObj("Frame", h, {
+        Position = UDim2.new(0, -14, .5, -8),
+        Size = UDim2.fromOffset(4, 16),
+        BackgroundColor3 = Accent(),
+        BorderSizePixel = 0,
+        ZIndex = 5,
+    })
+    Round(mark, 2)
+
+    local chev = Text(h, "▾", 16)
+    chev.Position = UDim2.new(1, -26, 0, 0)
+    chev.Size = UDim2.new(0, 22, 1, 0)
+    chev.TextXAlignment = Enum.TextXAlignment.Center
+    chev.TextColor3 = Accent()
+    chev.ZIndex = 5
 
     local collapsed = false
     local this = section
 
     h.Activated:Connect(function()
         collapsed = not collapsed
-        h.Text = name .. (collapsed and "     v" or "     ^")
+        chev.Text = collapsed and "▸" or "▾"
 
         for _, o in ipairs(this:GetChildren()) do
             if o:IsA("GuiObject") and o ~= h then
@@ -500,54 +589,80 @@ end
 
 local function Row(name, height)
     local r = CreateObj("Frame", section, {
-        Size = UDim2.new(1, 0, 0, height or 42),
-        BackgroundColor3 = BaseColor():Lerp(white, .24),
-        BackgroundTransparency = .12,
+        Size = UDim2.new(1, 0, 0, height or 44),
+        BackgroundColor3 = BaseColor():Lerp(white, .1),
+        BackgroundTransparency = .35,
         BorderSizePixel = 0,
         LayoutOrder = #section:GetChildren(),
         ZIndex = 3,
     })
     Round(r, 11)
 
+    CreateObj("UIStroke", r, {
+        Color = white,
+        Transparency = .93,
+        Thickness = 1,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+    })
+
     local label = Text(r, name, 14)
-    label.Position = UDim2.fromOffset(10, 0)
-    label.Size = UDim2.new(.58, -10, 1, 0)
+    label.Position = UDim2.fromOffset(12, 0)
+    label.Size = UDim2.new(.58, -12, 1, 0)
 
     return r, label
 end
 
 local function Info(name, description)
     local r, l = Row(name, 56)
-    l.Size = UDim2.new(1, -20, 0, 23)
+    l.Size = UDim2.new(1, -24, 0, 24)
+    l.Position = UDim2.fromOffset(12, 3)
+    l.Font = Enum.Font.GothamBold
 
     local d = Text(r, description, 12)
-    d.Position = UDim2.fromOffset(10, 23)
-    d.Size = UDim2.new(1, -20, 0, 31)
+    d.Position = UDim2.fromOffset(12, 26)
+    d.Size = UDim2.new(1, -24, 0, 28)
+    d.TextColor3 = C(160, 160, 172)
 end
 
 local function Action(name, fn, description)
-    local r, l = Row(name, description and 57 or 42)
-    l.Size = UDim2.new(1, -48, 1, 0)
+    local r, l = Row(name, description and 58 or 44)
+    l.Size = UDim2.new(1, -52, 1, 0)
 
     if description then
-        l.Size = UDim2.new(1, -48, 0, 24)
+        l.Size = UDim2.new(1, -52, 0, 26)
+        l.Position = UDim2.fromOffset(12, 2)
         local d = Text(r, description, 11)
-        d.Position = UDim2.fromOffset(10, 24)
-        d.Size = UDim2.new(1, -48, 0, 30)
+        d.Position = UDim2.fromOffset(12, 27)
+        d.Size = UDim2.new(1, -52, 0, 30)
+        d.TextColor3 = C(160, 160, 172)
     end
 
-    local b = Button(r, ">")
-    b.Size = UDim2.fromOffset(30, 30)
-    b.Position = UDim2.new(1, -38, .5, -15)
+    local b = Button(r, "›")
+    b.Size = UDim2.fromOffset(28, 28)
+    b.Position = UDim2.new(1, -38, .5, -14)
     b.TextColor3 = Accent()
-    b.BackgroundTransparency = 1
+    b.TextSize = 22
+    b.Font = Enum.Font.GothamBold
+    b.BackgroundColor3 = Accent()
+    b.BackgroundTransparency = .82
+    Round(b, 14)
 
     local hit = CreateObj("TextButton", r, {
         Size = UDim2.fromScale(1, 1),
         Text = "",
         BackgroundTransparency = 1,
+        AutoButtonColor = false,
         ZIndex = 6,
     })
+
+    hit.MouseEnter:Connect(function()
+        Tween(r, .12, {BackgroundTransparency = .12})
+        Tween(b, .12, {BackgroundTransparency = .55})
+    end)
+    hit.MouseLeave:Connect(function()
+        Tween(r, .12, {BackgroundTransparency = .35})
+        Tween(b, .12, {BackgroundTransparency = .82})
+    end)
 
     hit.Activated:Connect(fn or Pending)
 end
@@ -571,7 +686,7 @@ local function Toggle(name, key, default, fn)
 
     local function Update()
         local enabled = Get(key, default or false)
-        Tween(track, .15, {BackgroundColor3 = enabled and Accent() or C(115, 120, 120)})
+        Tween(track, .15, {BackgroundColor3 = enabled and Accent() or C(68, 70, 80)})
         Tween(knob, .15, {Position = enabled and UDim2.fromOffset(23, 2) or UDim2.fromOffset(2, 2)})
     end
 
@@ -593,11 +708,13 @@ local function Slider(name, key, min, max, default, step, fn)
     number.Position = UDim2.fromScale(.49, 0)
     number.Size = UDim2.fromScale(.16, 1)
     number.TextXAlignment = Enum.TextXAlignment.Center
+    number.TextColor3 = Accent()
+    number.Font = Enum.Font.GothamBold
 
     local track = Button(r, "")
     track.Position = UDim2.new(.67, 0, .5, -3)
     track.Size = UDim2.new(.28, 0, 0, 6)
-    track.BackgroundColor3 = C(115, 115, 115)
+    track.BackgroundColor3 = C(62, 64, 74)
 
     local fill = CreateObj("Frame", track, {
         BackgroundColor3 = Accent(),
@@ -614,6 +731,11 @@ local function Slider(name, key, min, max, default, step, fn)
         ZIndex = 6,
     })
     Round(knob, 9)
+    CreateObj("UIStroke", knob, {
+        Color = Accent(),
+        Thickness = 2,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+    })
 
     local hit = CreateObj("TextButton", track, {
         Size = UDim2.new(1, 20, 0, 36),
@@ -665,7 +787,8 @@ local function Dropdown(name, key, items, default, multi, fn)
     local b = Button(r, "")
     b.Size = UDim2.new(.39, 0, 0, 31)
     b.Position = UDim2.new(.59, 0, .5, -15)
-    b.BackgroundColor3 = Accent():Lerp(C(70, 70, 70), .65)
+    b.BackgroundColor3 = Accent():Lerp(C(28, 28, 34), .72)
+    b.TextSize = 13
 
     Get(key, multi and {} or default)
 
@@ -680,7 +803,7 @@ local function Dropdown(name, key, items, default, multi, fn)
         return tostring(v or "--")
     end
 
-    b.Text = Caption() .. "  v"
+    b.Text = Caption() .. "  ▾"
 
     b.Activated:Connect(function()
         if popup then
@@ -702,24 +825,32 @@ local function Dropdown(name, key, items, default, multi, fn)
                 math.clamp(b.AbsolutePosition.Y + b.AbsoluteSize.Y, 10, math.max(10, view.Y - h - 10))
             ),
             Size = UDim2.fromOffset(w, h),
-            BackgroundColor3 = BaseColor(),
+            BackgroundColor3 = BaseColor():Lerp(C(0, 0, 0), .3),
             BorderSizePixel = 0,
             ScrollBarThickness = 4,
+            ScrollBarImageColor3 = Accent(),
             AutomaticCanvasSize = Enum.AutomaticSize.Y,
             CanvasSize = UDim2.new(),
             ZIndex = 110,
         })
 
         Round(popup, 12)
+        CreateObj("UIStroke", popup, {
+            Color = Accent(),
+            Transparency = .45,
+            Thickness = 1.5,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+        })
         Layout(popup, 3)
 
         for _, item in ipairs(options) do
             local opt = Button(popup, item)
             opt.Size = UDim2.new(1, -6, 0, 33)
             opt.ZIndex = 111
+            opt.BackgroundColor3 = BaseColor():Lerp(white, .1)
 
             if multi and type(state[key]) == "table" and table.find(state[key], item) then
-                opt.Text = "[+] " .. item
+                opt.Text = "✓ " .. item
             end
 
             opt.Activated:Connect(function()
@@ -739,8 +870,8 @@ local function Dropdown(name, key, items, default, multi, fn)
 
                     for _, o in ipairs(popup:GetChildren()) do
                         if o:IsA("TextButton") then
-                            local txt = o.Text:gsub("^%[%+%] ", "")
-                            o.Text = table.find(list, txt) and ("[+] " .. txt) or txt
+                            local txt = o.Text:gsub("^✓ ", "")
+                            o.Text = table.find(list, txt) and ("✓ " .. txt) or txt
                         end
                     end
                 else
@@ -748,7 +879,7 @@ local function Dropdown(name, key, items, default, multi, fn)
                     ClosePopup()
                 end
 
-                b.Text = Caption() .. "  v"
+                b.Text = Caption() .. "  ▾"
                 if fn then fn(state[key]) end
             end)
         end
@@ -761,7 +892,7 @@ local function Input(name, key, default, numeric, fn)
     local field = CreateObj("TextBox", r, {
         Size = UDim2.new(.39, 0, 0, 30),
         Position = UDim2.new(.59, 0, .5, -15),
-        BackgroundColor3 = C(90, 85, 75),
+        BackgroundColor3 = C(26, 26, 33),
         TextColor3 = white,
         Font = Enum.Font.Gotham,
         TextSize = 13,
@@ -769,7 +900,13 @@ local function Input(name, key, default, numeric, fn)
         ClearTextOnFocus = false,
         ZIndex = 5,
     })
-    Round(field, 7)
+    Round(field, 8)
+    CreateObj("UIStroke", field, {
+        Color = Accent(),
+        Transparency = .55,
+        Thickness = 1,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+    })
 
     field.FocusLost:Connect(function()
         local value = field.Text
@@ -1144,10 +1281,14 @@ local function Weather(kind)
 end
 
 local function ApplyAppearance()
-    win.BackgroundColor3 = BaseColor()
+    win.BackgroundColor3 = WinColor()
     outline.Color = Accent()
     accentBar.BackgroundColor3 = Accent()
     toastStroke.Color = Accent()
+    logo.BackgroundColor3 = Accent()
+    nw.BackgroundColor3 = Accent()
+    side.ScrollBarImageColor3 = Accent()
+    body.ScrollBarImageColor3 = Accent()
     scale.Scale = Get("Scale", .9)
     background.ImageTransparency = Get("Transparency", .65)
 
@@ -1604,12 +1745,26 @@ render = function()
     local lang = table.find(languages, state.Language) or 1
 
     for i, name in ipairs(tabs) do
+        local active = (i == current)
         local b = Button(side, tabIcons[i] .. "  " .. translations[lang][i])
-        b.Size = UDim2.new(.97, 0, 0, 36)
+        b.Size = UDim2.new(1, 0, 0, 38)
         b.LayoutOrder = i
-        b.BackgroundColor3 = (i == current)
-            and Accent():Lerp(BaseColor(), .65)
-            or BaseColor():Lerp(white, .1)
+        b.TextXAlignment = Enum.TextXAlignment.Left
+        b.Font = active and Enum.Font.GothamBold or Enum.Font.GothamMedium
+        b.TextColor3 = active and Accent() or C(190, 190, 202)
+        b.BackgroundColor3 = Accent()
+        b.BackgroundTransparency = active and .8 or 1
+        CreateObj("UIPadding", b, {PaddingLeft = UDim.new(0, 18)})
+        if active then
+            local bar = CreateObj("Frame", b, {
+                Position = UDim2.new(0, -14, .5, -11),
+                Size = UDim2.fromOffset(4, 22),
+                BackgroundColor3 = Accent(),
+                BorderSizePixel = 0,
+                ZIndex = 6,
+            })
+            Round(bar, 2)
+        end
 
         b.Activated:Connect(function()
             current = i
