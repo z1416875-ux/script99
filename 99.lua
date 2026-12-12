@@ -1,10 +1,12 @@
--- NightWanderer HUB V4.0 - Safe Startup Build
+-- NightWanderer HUB V4.1 - Safe Startup Build
 
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local Run = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
+local TweenService = game:GetService("TweenService")
+local HttpService = game:GetService("HttpService")
 
 local player = Players.LocalPlayer
 if not player then
@@ -50,8 +52,8 @@ local state = {
     Transparency = 0.65,
     Notifications = true,
     UIKey = "RightShift",
-    WalkSpeed = 27,
-    JumpPower = 27,
+    WalkSpeed = 16,
+    JumpPower = 50,
     FlySpeed = 100,
     ["Fly Toggle"] = false,
     Noclip = false,
@@ -86,6 +88,40 @@ local function Set(key, value)
         configs[state.SelectedConfig] = SafeCloneTable(state)
     end
 end
+
+local CONFIG_FILE = "NightWandererV4_configs.json"
+local canFS = typeof(writefile) == "function"
+    and typeof(readfile) == "function"
+    and typeof(isfile) == "function"
+
+local function SaveConfigs()
+    if not canFS then return end
+    pcall(function()
+        writefile(CONFIG_FILE, HttpService:JSONEncode({
+            configs = configs,
+            autoload = (state.AutoLoad and state.SelectedConfig) or nil,
+        }))
+    end)
+end
+
+local function LoadConfigs()
+    if not canFS then return end
+    pcall(function()
+        if not isfile(CONFIG_FILE) then return end
+        local data = HttpService:JSONDecode(readfile(CONFIG_FILE))
+        if type(data) ~= "table" then return end
+        for name, cfg in pairs(data.configs or {}) do
+            if type(cfg) == "table" then configs[name] = cfg end
+        end
+        local auto = data.autoload
+        if auto and configs[auto] then
+            for k, v in pairs(configs[auto]) do state[k] = v end
+            state["Fly Toggle"] = false
+        end
+    end)
+end
+
+LoadConfigs()
 
 local themes = {
     Amber = {38, 32, 25, 255, 190, 65},
@@ -184,6 +220,12 @@ local function BaseColor()
     return C(t[1], t[2], t[3])
 end
 
+local function Tween(o, t, props)
+    pcall(function()
+        TweenService:Create(o, TweenInfo.new(t, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props):Play()
+    end)
+end
+
 local gui = CreateObj("ScreenGui", pg, {
     Name = "NightWandererV4",
     ResetOnSpawn = false,
@@ -200,6 +242,11 @@ local win = CreateObj("Frame", gui, {
     Visible = true,
 })
 Round(win, 14)
+
+CreateObj("UIGradient", win, {
+    Rotation = 90,
+    Color = ColorSequence.new(C(255, 255, 255), C(195, 195, 195)),
+})
 
 local scale = CreateObj("UIScale", win, {
     Scale = state.Scale,
@@ -251,16 +298,40 @@ local function Button(parent, txt)
         TextWrapped = true,
         BackgroundColor3 = C(66, 63, 60),
         BorderSizePixel = 0,
+        AutoButtonColor = false,
         ZIndex = 4,
     })
     Round(b, 8)
+
+    local st = CreateObj("UIStroke", b, {
+        Color = Accent(),
+        Thickness = 1.2,
+        Transparency = 1,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+    })
+    b.MouseEnter:Connect(function() Tween(st, .12, {Transparency = .3}) end)
+    b.MouseLeave:Connect(function() Tween(st, .12, {Transparency = 1}) end)
     return b
 end
 
-local header = Text(win, "NightWanderer HUB V4.0", 17)
+local header = Text(win, "NightWanderer HUB V4.1", 17)
 header.Size = UDim2.new(1, -125, 0, 42)
 header.Position = UDim2.fromOffset(12, 0)
 header.Active = true
+
+local accentBar = CreateObj("Frame", win, {
+    Position = UDim2.fromOffset(12, 42),
+    Size = UDim2.new(1, -24, 0, 2),
+    BackgroundColor3 = Accent(),
+    BorderSizePixel = 0,
+    ZIndex = 3,
+})
+CreateObj("UIGradient", accentBar, {
+    Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 0),
+        NumberSequenceKeypoint.new(1, .85),
+    }),
+})
 
 local mini = Button(win, "-")
 mini.Size = UDim2.fromOffset(36, 30)
@@ -318,6 +389,11 @@ toast.BackgroundTransparency = .1
 toast.ZIndex = 120
 toast.Visible = false
 Round(toast, 10)
+local toastStroke = CreateObj("UIStroke", toast, {
+    Color = Accent(),
+    Thickness = 1.5,
+    ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+})
 
 local toastID = 0
 
@@ -326,7 +402,9 @@ local function Notify(txt)
     toastID += 1
     local id = toastID
     toast.Text = tostring(txt)
+    toast.Position = UDim2.fromScale(.15, -.06)
     toast.Visible = true
+    Tween(toast, .25, {Position = UDim2.fromScale(.15, .03)})
 
     task.delay(3, function()
         if id == toastID and toast.Parent then
@@ -355,6 +433,8 @@ end
 local function ShowWindow()
     win.Visible = true
     nw.Visible = false
+    scale.Scale = (tonumber(state.Scale) or .9) * .92
+    Tween(scale, .2, {Scale = tonumber(state.Scale) or .9})
 end
 
 mini.Activated:Connect(Hide)
@@ -491,8 +571,8 @@ local function Toggle(name, key, default, fn)
 
     local function Update()
         local enabled = Get(key, default or false)
-        track.BackgroundColor3 = enabled and Accent() or C(115, 120, 120)
-        knob.Position = enabled and UDim2.fromOffset(23, 2) or UDim2.fromOffset(2, 2)
+        Tween(track, .15, {BackgroundColor3 = enabled and Accent() or C(115, 120, 120)})
+        Tween(knob, .15, {Position = enabled and UDim2.fromOffset(23, 2) or UDim2.fromOffset(2, 2)})
     end
 
     Update()
@@ -737,6 +817,34 @@ local function FindWorldCFrame(name)
     return nil
 end
 
+local function MoveItems(names, destCF, limit)
+    local wanted = {}
+    for _, n in ipairs(names) do
+        wanted[string.lower(tostring(n))] = true
+    end
+
+    local moved = 0
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if wanted[string.lower(obj.Name)]
+        and not IsLivingOrNPC(obj)
+        and not obj:IsDescendantOf(previews) then
+            local offset = Vector3.new(math.random(-2, 2), 1.5 + (moved % 4) * 0.35, math.random(-2, 2))
+            if obj:IsA("BasePart") and not obj.Anchored then
+                moved += 1
+                pcall(function() obj.CFrame = destCF + offset end)
+            elseif obj:IsA("Model") then
+                local root = obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true)
+                if root and not root.Anchored then
+                    moved += 1
+                    pcall(function() obj:PivotTo(destCF + offset) end)
+                end
+            end
+            if limit and moved >= limit then break end
+        end
+    end
+    return moved
+end
+
 local function BringCategory(catName, items)
     local hrp = GetHRP()
     if not hrp then
@@ -747,11 +855,6 @@ local function BringCategory(catName, items)
     local selected = state["Bring_" .. catName]
     local targetList = (type(selected) == "table" and #selected > 0) and selected or items
 
-    local wanted = {}
-    for _, itemName in ipairs(targetList) do
-        wanted[string.lower(tostring(itemName))] = true
-    end
-
     local destCF = hrp.CFrame
     local dropTo = Get("Drop", "Player")
     if dropTo == "Campfire" then
@@ -760,26 +863,38 @@ local function BringCategory(catName, items)
         destCF = FindWorldCFrame("Scrapper") or FindWorldCFrame("Grinder") or destCF
     end
 
-    local moved = 0
-    for _, obj in ipairs(Workspace:GetDescendants()) do
-        if wanted[string.lower(obj.Name)] and not IsLivingOrNPC(obj) then
-            local part = obj:IsA("BasePart") and obj
-                or (obj:IsA("Model") and (obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true)))
-            if part and not part.Anchored then
-                moved += 1
-                pcall(function()
-                    part.CFrame = destCF + Vector3.new(math.random(-2, 2), 1.5 + (moved % 4) * 0.35, math.random(-2, 2))
-                end)
-            end
-        end
-    end
-
+    local moved = MoveItems(targetList, destCF)
     Notify(catName .. ": moved " .. moved)
 end
+
+local flyUp, flyDown = false, false
+local flyPad = CreateObj("Frame", gui, {
+    AnchorPoint = Vector2.new(1, .5),
+    Position = UDim2.new(1, -14, .5, 0),
+    Size = UDim2.fromOffset(56, 116),
+    BackgroundTransparency = 1,
+    Visible = false,
+    ZIndex = 90,
+})
+local upBtn = Button(flyPad, "▲")
+upBtn.Size = UDim2.fromOffset(56, 54)
+upBtn.ZIndex = 91
+local downBtn = Button(flyPad, "▼")
+downBtn.Size = UDim2.fromOffset(56, 54)
+downBtn.Position = UDim2.fromOffset(0, 62)
+downBtn.ZIndex = 91
+upBtn.MouseButton1Down:Connect(function() flyUp = true end)
+upBtn.MouseButton1Up:Connect(function() flyUp = false end)
+upBtn.MouseLeave:Connect(function() flyUp = false end)
+downBtn.MouseButton1Down:Connect(function() flyDown = true end)
+downBtn.MouseButton1Up:Connect(function() flyDown = false end)
+downBtn.MouseLeave:Connect(function() flyDown = false end)
 
 local flyBV, flyBG
 local function StopFly()
     Set("Fly Toggle", false)
+    flyPad.Visible = false
+    flyUp, flyDown = false, false
     if flyBV then flyBV:Destroy(); flyBV = nil end
     if flyBG then flyBG:Destroy(); flyBG = nil end
     local h = GetHum()
@@ -792,6 +907,7 @@ local function StartFly()
     StopFly()
     Set("Fly Toggle", true)
     h.PlatformStand = true
+    flyPad.Visible = true
 
     flyBV = Instance.new("BodyVelocity")
     flyBV.MaxForce = Vector3.new(1e6, 1e6, 1e6)
@@ -1030,6 +1146,8 @@ end
 local function ApplyAppearance()
     win.BackgroundColor3 = BaseColor()
     outline.Color = Accent()
+    accentBar.BackgroundColor3 = Accent()
+    toastStroke.Color = Accent()
     scale.Scale = Get("Scale", .9)
     background.ImageTransparency = Get("Transparency", .65)
 
@@ -1052,11 +1170,423 @@ end
 ----------------------------------------------------------------------
 -- ВІДМАЛЬОВКА ВКЛАДОК
 ----------------------------------------------------------------------
+----------------------------------------------------------------------
+-- ФУНКЦІЇ (АУРИ, АВТО, ESP, ПОДІЇ)
+----------------------------------------------------------------------
+local connections = {}
+local function Track(c)
+    table.insert(connections, c)
+    return c
+end
+
+local originalAmbient = Lighting.Ambient
+local originalOutdoor = Lighting.OutdoorAmbient
+local originalShadows = Lighting.GlobalShadows
+
+local function SetFullBright(on)
+    Lighting.Brightness = on and 3 or originalBrightness
+    Lighting.Ambient = on and C(200, 200, 200) or originalAmbient
+    Lighting.OutdoorAmbient = on and C(200, 200, 200) or originalOutdoor
+end
+
+local warnedPrompt = false
+local function Fire(prompt)
+    if typeof(fireproximityprompt) == "function" then
+        local ok = pcall(fireproximityprompt, prompt)
+        return ok
+    end
+    if not warnedPrompt then
+        warnedPrompt = true
+        Notify("Your executor has no fireproximityprompt")
+    end
+    return false
+end
+
+local function FirePrompts(model)
+    local n = 0
+    for _, d in ipairs(model:GetDescendants()) do
+        if d:IsA("ProximityPrompt") and Fire(d) then n += 1 end
+    end
+    return n
+end
+
+-- Proximity prompts cache
+local promptCache = {}
+
+local function SweepPrompts()
+    for _, o in ipairs(Workspace:GetDescendants()) do
+        if o:IsA("ProximityPrompt") then
+            promptCache[o] = true
+            if Get("Instant Proximity Prompt", false) then
+                pcall(function() o.HoldDuration = 0 end)
+            end
+        end
+    end
+end
+
+Track(Workspace.DescendantAdded:Connect(function(o)
+    if o:IsA("ProximityPrompt") then
+        promptCache[o] = true
+        if Get("Instant Proximity Prompt", false) then
+            pcall(function() o.HoldDuration = 0 end)
+        end
+    end
+end))
+
+local function PromptPos(pr)
+    local par = pr.Parent
+    if par and par:IsA("BasePart") then return par.Position end
+    if par and par:IsA("Attachment") then return par.WorldPosition end
+    local m = pr:FindFirstAncestorOfClass("Model")
+    if m then return m:GetPivot().Position end
+    return nil
+end
+
+local function PromptMatches(pr, keys)
+    local par = pr.Parent
+    local text = string.lower(
+        pr.Name .. " " .. pr.ObjectText .. " " .. pr.ActionText .. " "
+        .. (par and par.Name or "") .. " "
+        .. (par and par.Parent and par.Parent.Name or "")
+    )
+    for _, k in ipairs(keys) do
+        if string.find(text, k, 1, true) then return true end
+    end
+    return false
+end
+
+local autoKeywords = {
+    ["Collect Coins"] = {"coin"},
+    ["Collect Flowers"] = {"flower", "rose", "tulip", "sunflower", "daisy"},
+    ["Plants Seed Box"] = {"seed"},
+    ["Collect Ammo"] = {"ammo"},
+    ["Collect Diamond"] = {"diamond"},
+    ["Plants Tree"] = {"sapling", "acorn", "plant"},
+}
+
+local function IsSelected(key, name)
+    local v = state[key]
+    return type(v) == "table" and table.find(v, name) ~= nil
+end
+
+-- NPC / tree / chest caches
+local npcCache, treeCache = {}, {}
+
+local function RefreshNPCs()
+    local list = {}
+    for _, o in ipairs(Workspace:GetDescendants()) do
+        if o:IsA("Humanoid") and o.Health > 0 then
+            local m = o.Parent
+            if m and m:IsA("Model") and not Players:GetPlayerFromCharacter(m) then
+                local root = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
+                if root then
+                    table.insert(list, {model = m, root = root, hum = o})
+                end
+            end
+        end
+    end
+    npcCache = list
+    return list
+end
+
+local function RefreshTrees()
+    local names = {}
+    local all = {"Small Tree", "Snowy Small Tree", "TreeBig1", "TreeBig2", "TreeBig3"}
+    local sel = state.TreeType
+    for _, n in ipairs((type(sel) == "table" and #sel > 0) and sel or all) do
+        names[n] = true
+    end
+    local list = {}
+    for _, o in ipairs(Workspace:GetDescendants()) do
+        if o:IsA("Model") and names[o.Name] then
+            local part = o.PrimaryPart or o:FindFirstChildWhichIsA("BasePart", true)
+            if part then table.insert(list, {model = o, part = part}) end
+        end
+    end
+    treeCache = list
+end
+
+local chestList, chestMap, chestScanned = {"None"}, {}, false
+local function RefreshChests()
+    chestList, chestMap = {"None"}, {}
+    local n = 0
+    for _, o in ipairs(Workspace:GetDescendants()) do
+        if o:IsA("Model") and string.find(string.lower(o.Name), "chest", 1, true) and not IsLivingOrNPC(o) then
+            n += 1
+            local label = o.Name .. " (" .. n .. ")"
+            chestMap[label] = o
+            table.insert(chestList, label)
+            if n >= 40 then break end
+        end
+    end
+end
+
+-- Swing the held tool at a position
+local function Swing(pos)
+    local hrp, h = GetHRP(), GetHum()
+    if not hrp or not h then return end
+
+    local char = player.Character
+    local tool = char and char:FindFirstChildOfClass("Tool")
+    if not tool then
+        local bp = player:FindFirstChild("Backpack")
+        tool = bp and bp:FindFirstChildOfClass("Tool")
+        if tool then h:EquipTool(tool) end
+    end
+    if not tool then return end
+
+    local flat = Vector3.new(pos.X, hrp.Position.Y, pos.Z)
+    if (flat - hrp.Position).Magnitude > 0.5 then
+        hrp.CFrame = CFrame.lookAt(hrp.Position, flat)
+    end
+    pcall(function() tool:Activate() end)
+end
+
+local function EatFood()
+    local h = GetHum()
+    if not h then return end
+    local food = Get("HungerFood", "Carrot")
+    local tool = (player.Character and player.Character:FindFirstChild(food))
+        or (player:FindFirstChild("Backpack") and player.Backpack:FindFirstChild(food))
+    if tool and tool:IsA("Tool") then
+        h:EquipTool(tool)
+        pcall(function() tool:Activate() end)
+    end
+end
+
+-- ESP
+local espFolder = CreateObj("Folder", previews, {Name = "NW_ESP"})
+local function RefreshESP()
+    espFolder:ClearAllChildren()
+    if not Get("ESP Players", false) then return end
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= player and plr.Character then
+            CreateObj("Highlight", espFolder, {
+                Adornee = plr.Character,
+                FillColor = Accent(),
+                OutlineColor = white,
+                FillTransparency = .6,
+                DepthMode = Enum.HighlightDepthMode.AlwaysOnTop,
+            })
+        end
+    end
+end
+
+-- Hide big trees / clean mode
+local hiddenTrees = {}
+local function SetBigTrees(hide)
+    if hide then
+        for _, o in ipairs(Workspace:GetDescendants()) do
+            if o:IsA("Model") and string.sub(o.Name, 1, 7) == "TreeBig" then
+                for _, d in ipairs(o:GetDescendants()) do
+                    if d:IsA("BasePart") and hiddenTrees[d] == nil then
+                        hiddenTrees[d] = d.LocalTransparencyModifier
+                        d.LocalTransparencyModifier = 1
+                    end
+                end
+            end
+        end
+    else
+        for d, v in pairs(hiddenTrees) do
+            if d.Parent then d.LocalTransparencyModifier = v end
+        end
+        hiddenTrees = {}
+    end
+end
+
+local cleaned = {}
+local function SetClean(on)
+    if on then
+        Lighting.GlobalShadows = false
+        for _, o in ipairs(Workspace:GetDescendants()) do
+            if o:IsA("ParticleEmitter") and o.Enabled then
+                o.Enabled = false
+                cleaned[o] = true
+            end
+        end
+        for _, o in ipairs(Lighting:GetChildren()) do
+            if o:IsA("PostEffect") and o.Enabled then
+                o.Enabled = false
+                cleaned[o] = true
+            end
+        end
+    else
+        Lighting.GlobalShadows = originalShadows
+        for o in pairs(cleaned) do
+            if o.Parent then o.Enabled = true end
+        end
+        cleaned = {}
+    end
+end
+
+-- Infinite jump / anti AFK
+Track(UIS.JumpRequest:Connect(function()
+    if Get("Infinite Jump", false) then
+        local h = GetHum()
+        if h then h:ChangeState(Enum.HumanoidStateType.Jumping) end
+    end
+end))
+
+Track(player.Idled:Connect(function()
+    if Get("Anti AFK", false) then
+        local ok, vu = pcall(function() return game:GetService("VirtualUser") end)
+        if ok and vu then
+            pcall(function()
+                vu:CaptureController()
+                vu:ClickButton2(Vector2.new())
+            end)
+        end
+    end
+end))
+
+-- Main automation loop
+local lastSafe
+local hungerWarned = false
+
+local function Step(n)
+    local hrp, hum = GetHRP(), GetHum()
+    if not hrp or not hum then return end
+
+    if Get("Anti Void", false) then
+        if hrp.Position.Y > -50 then
+            lastSafe = hrp.CFrame
+        elseif lastSafe then
+            hrp.CFrame = lastSafe + Vector3.new(0, 5, 0)
+            hrp.AssemblyLinearVelocity = Vector3.zero
+        end
+    end
+
+    local killOn, gunOn, treeOn = Get("Kill Aura", false), Get("Gun Aura", false), Get("Tree Aura", false)
+    if n % 10 == 1 and (killOn or gunOn) then RefreshNPCs() end
+    if n % 15 == 1 and treeOn then RefreshTrees() end
+    if n % 15 == 2 and Get("ESP Players", false) then RefreshESP() end
+
+    local swung = false
+    if killOn or gunOn then
+        local range = 0
+        if killOn then range = tonumber(Get("KRange", 30)) or 30 end
+        if gunOn then range = math.max(range, tonumber(Get("GRange", 150)) or 150) end
+        local best, bd = nil, range
+        for _, e in ipairs(npcCache) do
+            if e.hum.Parent and e.hum.Health > 0 and e.root.Parent then
+                local d = (e.root.Position - hrp.Position).Magnitude
+                if d <= bd then best, bd = e, d end
+            end
+        end
+        if best then
+            Swing(best.root.Position)
+            swung = true
+        end
+    end
+
+    if not swung and treeOn then
+        local range = tonumber(Get("ChopRange", 30)) or 30
+        local best, bd = nil, range
+        for _, e in ipairs(treeCache) do
+            if e.model.Parent and e.part.Parent then
+                local d = (e.part.Position - hrp.Position).Magnitude
+                if d <= bd then best, bd = e, d end
+            end
+        end
+        if best then Swing(best.part.Position) end
+    end
+
+    -- Auto interact (collect / plant / children)
+    local keys = {}
+    if Get("Auto", false) then
+        local sel = state.AutoTypes
+        if type(sel) == "table" then
+            for _, name in ipairs(sel) do
+                for _, k in ipairs(autoKeywords[name] or {}) do table.insert(keys, k) end
+            end
+        end
+        if IsSelected("AutoTypes", "Auto Day") then Lighting.ClockTime = 12 end
+    end
+    if Get("Auto Grab Children", false) then
+        table.insert(keys, "child")
+        table.insert(keys, "kid")
+    end
+    if #keys > 0 then
+        local range = tonumber(Get("AutoRange", 20)) or 20
+        local fired = 0
+        for pr in pairs(promptCache) do
+            if not pr.Parent then
+                promptCache[pr] = nil
+            elseif fired < 3 and pr.Enabled and PromptMatches(pr, keys) then
+                local pos = PromptPos(pr)
+                if pos and (pos - hrp.Position).Magnitude <= range then
+                    if Fire(pr) then fired += 1 end
+                end
+            end
+        end
+    end
+
+    -- Resource processing
+    if n % 10 == 5 then
+        local wantFuel, wantCook = Get("Auto Fuel", false), Get("Auto Cook", false)
+        if wantFuel or wantCook then
+            local fire = FindWorldCFrame("Campfire") or FindWorldCFrame("MainFire")
+            if fire then
+                if wantFuel then
+                    local sel = state.AutoFuelTypes
+                    MoveItems((type(sel) == "table" and #sel > 0) and sel or fuels, fire + Vector3.new(0, 4, 0), 6)
+                end
+                if wantCook then
+                    MoveItems({"Morsel", "Steak"}, fire + Vector3.new(0, 4, 0), 4)
+                end
+            end
+        end
+        if Get("Auto Scrapper", false) then
+            local sel = state.Scrapper
+            local scr = FindWorldCFrame("Scrapper") or FindWorldCFrame("Grinder")
+            if scr and type(sel) == "table" and #sel > 0 then
+                MoveItems(sel, scr + Vector3.new(0, 4, 0), 6)
+            end
+        end
+    end
+
+    -- Auto eat
+    if Get("Auto Eat", false) and n % 25 == 3 then
+        local val = player:GetAttribute("Hunger") or (player.Character and player.Character:GetAttribute("Hunger"))
+        if tonumber(val) then
+            if tonumber(val) <= (tonumber(Get("Hunger", 100)) or 100) then EatFood() end
+        elseif not hungerWarned then
+            hungerWarned = true
+            Notify("Auto Eat: hunger value not found in this game")
+        end
+    end
+
+    -- Auto open chests nearby
+    if Get("Auto Open All Chests", false) and n % 15 == 7 then
+        for _, m in pairs(chestMap) do
+            if m.Parent and (m:GetPivot().Position - hrp.Position).Magnitude <= 60 then
+                FirePrompts(m)
+            end
+        end
+    end
+
+    -- Periodic config save
+    if n % 25 == 0 and state.AutoSave then SaveConfigs() end
+end
+
+task.spawn(function()
+    local n = 0
+    task.spawn(SweepPrompts)
+    while gui.Parent do
+        n += 1
+        local ok, err = pcall(Step, n)
+        if not ok and n % 50 == 0 then warn("NightWanderer loop: " .. tostring(err)) end
+        task.wait(.2)
+    end
+end)
+
 local statsLabel
 local startTime = os.clock()
 local frames = 0
 local elapsed = 0
 local dragging
+
+local tabIcons = {"🏠", "⚔", "📦", "📍", "🏃", "🧰", "🌳", "🧱", "🌸", "🎒", "🌍", "📊", "⚙"}
 
 render = function()
     ClosePopup()
@@ -1074,7 +1604,7 @@ render = function()
     local lang = table.find(languages, state.Language) or 1
 
     for i, name in ipairs(tabs) do
-        local b = Button(side, translations[lang][i])
+        local b = Button(side, tabIcons[i] .. "  " .. translations[lang][i])
         b.Size = UDim2.new(.97, 0, 0, 36)
         b.LayoutOrder = i
         b.BackgroundColor3 = (i == current)
@@ -1095,41 +1625,41 @@ render = function()
         Info("Telegram", "99 ночей")
         Info("TikTok", "Night Wanderer")
         Info("YouTube", "Night Wanderer")
-        Info("Version", "V4.0 | Safe Startup Build")
+        Info("Version", "V4.1 | GUI + Features")
 
         Section("New Update")
-        Info("New Features", "Base Builder, Garden, Inventory, World")
-        Info("Preview Mode", "Local demonstration for your own game")
+        Info("New Features", "Auras, Auto interact, ESP, Fly pad, Config files")
+        Info("Tip", "Hold a tool in your hand so the auras can swing it")
 
     elseif tab == "Main" then
+        if not chestScanned then
+            chestScanned = true
+            RefreshChests()
+        end
+
         Section("Combat Aura")
+        Info("How it works", "Aims and swings the tool in your hand at the nearest target")
         Toggle("Kill Aura")
-        Slider("Kill Aura Range", "KRange", 0, 150, 100)
+        Slider("Kill Aura Range", "KRange", 5, 150, 30)
         Toggle("Gun Aura")
         Slider("Gun Aura Range", "GRange", 10, 500, 150)
 
         Section("Tree Aura")
-        Slider("Chop Aura Range", "ChopRange", 0, 150, 100)
-        Dropdown("Tree Type", "TreeType", {"Small Tree", "Snowy Small Tree", "TreeBig1", "TreeBig2", "TreeBig3"}, nil, true)
+        Slider("Chop Aura Range", "ChopRange", 5, 150, 30)
+        Dropdown("Tree Type", "TreeType", {"Small Tree", "Snowy Small Tree", "TreeBig1", "TreeBig2", "TreeBig3"}, nil, true, function()
+            RefreshTrees()
+        end)
         Toggle("Tree Aura")
 
-        Section("Creature Control")
-        for _, n in ipairs({"Deer", "Owl", "Ram", "Cat"}) do
-            Toggle("Auto Stun " .. n)
-        end
-
-        Section("Survival")
-        Action("Godmode", function()
-            local h = GetHum()
-            if h then h.Health = h.MaxHealth; Notify("Health restored") end
-        end)
-        Toggle("Anti Hit")
-
-        Section("General Automation")
+        Section("Auto Interact")
+        Info("Needs", "Executor with fireproximityprompt")
         Dropdown("Select Auto", "AutoTypes", {"Collect Coins", "Collect Flowers", "Plants Seed Box", "Collect Ammo", "Collect Diamond", "Plants Tree", "Auto Day"}, nil, true)
         Toggle("Auto")
-        Toggle("Auto Revive Team(bandage)")
+        Slider("Auto Range", "AutoRange", 5, 60, 20)
         Toggle("Auto Grab Children")
+        Toggle("Instant Proximity Prompt", "Instant Proximity Prompt", false, function(v)
+            if v then SweepPrompts() end
+        end)
 
         Section("Resource Processing")
         Dropdown("Choose Fuel", "AutoFuelTypes", {"Log", "Coal", "Oil Barrel", "Fuel Canister", "Biofuel"}, nil, true)
@@ -1137,30 +1667,42 @@ render = function()
         Toggle("Auto Cook")
         Dropdown("Choose Scrapper", "Scrapper", {"Log", "Chair", "Broken Fan", "Sheet Metal", "Bolt", "Metal Chair", "Broken Microwave", "Old Car Engine", "Old Radio"}, nil, true)
         Toggle("Auto Scrapper")
-        Toggle("Auto Sacrifice")
 
         Section("Hunger")
         Dropdown("Select Food to Fill Hunger", "HungerFood", {"Carrot", "Berry", "Cooked Morsel", "Cooked Steak"}, "Carrot")
         Slider("Hunger Threshold", "Hunger", 0, 200, 100)
         Toggle("Auto Eat")
 
-        Section("Minigames")
-        Toggle("Instant Catch Fish")
-        Toggle("Instant Taming Minigame")
-        Action("Instant Complete 3 Minigame Maze")
-
         Section("Chest Tools")
-        Dropdown("Choose Chest To Teleport", "Chest", {"None", "Alien Chest (1)"}, "None")
-        Action("Reset Chest List")
-        Action("Teleport To Chest")
-        Action("Open All Chests")
+        Dropdown("Choose Chest To Teleport", "Chest", chestList, "None")
+        Action("Reset Chest List", function()
+            RefreshChests()
+            state.Chest = "None"
+            render()
+        end)
+        Action("Teleport To Chest", function()
+            local m = chestMap[Get("Chest", "None")]
+            local hrp = GetHRP()
+            if m and m.Parent and hrp then
+                hrp.CFrame = m:GetPivot() + Vector3.new(0, 4, 0)
+                Notify("Teleported to chest")
+            else
+                Notify("Select a chest first")
+            end
+        end)
+        Action("Open All Chests", function()
+            local n = 0
+            for _, m in pairs(chestMap) do
+                if m.Parent then n += FirePrompts(m) end
+            end
+            Notify("Interacted with " .. n .. " prompts")
+        end)
         Toggle("Auto Open All Chests")
 
     elseif tab == "Bring" then
         Section("Bring Settings")
         Dropdown("Drop Item To", "Drop", {"Player", "Campfire", "Scrapper"}, "Player")
         Dropdown("Bring Mode", "BringMode", {"Normal", "Fast"}, "Normal")
-        Toggle("Admin Only Items")
         Action("Refresh Item Database", function() Notify("Item database refreshed") end)
 
         for _, cat in ipairs(categories) do
@@ -1213,52 +1755,83 @@ render = function()
         end)
 
         Section("NPC Teleport")
-        Dropdown("Select NPC", "NPC", {"None"}, "None")
-        Action("Tp to NPC")
-        Action("Refresh NPC List")
+        if #npcCache == 0 then RefreshNPCs() end
+        local npcLabels, npcMap = {"None"}, {}
+        for i, e in ipairs(npcCache) do
+            if i > 60 then break end
+            local label = e.model.Name .. " (" .. i .. ")"
+            npcMap[label] = e
+            table.insert(npcLabels, label)
+        end
+        Dropdown("Select NPC", "NPC", npcLabels, "None")
+        Action("Tp to NPC", function()
+            local e = npcMap[Get("NPC", "None")]
+            local hrp = GetHRP()
+            if e and e.root.Parent and hrp then
+                hrp.CFrame = e.root.CFrame + Vector3.new(0, 4, 0)
+                Notify("Teleported to " .. e.model.Name)
+            else
+                Notify("Select an NPC first")
+            end
+        end)
+        Action("Refresh NPC List", function()
+            RefreshNPCs()
+            state.NPC = "None"
+            render()
+        end)
 
     elseif tab == "Local Player" then
         Section("Movement")
-        Slider("Set WalkSpeed", "WalkSpeed", 27, 430, 27, 1, function(v)
+        Slider("Set WalkSpeed", "WalkSpeed", 16, 430, 16, 1, function(v)
             local h = GetHum()
             if h then h.WalkSpeed = v end
         end)
         Toggle("Auto WalkSpeed")
-        Slider("Set JumpPower", "JumpPower", 27, 320, 27, 1, function(v)
+        Slider("Set JumpPower", "JumpPower", 50, 320, 50, 1, function(v)
             local h = GetHum()
             if h then h.UseJumpPower = true; h.JumpPower = v end
         end)
         Toggle("Auto JumpPower")
+        Toggle("Infinite Jump")
+
+        Section("Flight")
+        Info("Controls", "WASD / joystick, Space / Ctrl or the arrow pad")
         Slider("Set Fly Speed", "FlySpeed", 30, 500, 100)
         Toggle("Fly Toggle", "Fly Toggle", false, function(v)
             if v then StartFly() else StopFly() end
         end)
         Toggle("Noclip")
 
-    elseif tab == "Misc" then
-        Section("Player Trap")
-        Info("How to use", "Own game test interface")
-        Dropdown("Choose player", "TrapPlayer", {"None"}, "None")
-        Toggle("Kill player")
-
-        Section("Fun")
-        Info("Soon", "Coming soon")
-
-        Section("World & Performance")
-        Action("Hide Big Trees")
-        Action("Bring Anvil to Workshop")
-        Toggle("Ultra Clean Mode")
-
-        Toggle("Full Bright", "FullBright", false, function(v)
-            Lighting.Brightness = v and 3 or originalBrightness
+        Section("Character")
+        Action("Reset Character", function()
+            local h = GetHum()
+            if h then h.Health = 0 end
         end)
+
+    elseif tab == "Misc" then
+        Section("Visuals")
+        Toggle("ESP Players", "ESP Players", false, function()
+            RefreshESP()
+        end)
+        Toggle("Full Bright", "FullBright", false, SetFullBright)
         Toggle("No Fog", "NoFog", false, function(v)
             Lighting.FogEnd = v and 100000 or originalFog
         end)
+        Toggle("Ultra Clean Mode", "Ultra Clean Mode", false, SetClean)
+        Toggle("Hide Big Trees", "Hide Big Trees", false, SetBigTrees)
+
+        Section("Utility")
         Toggle("Anti Void")
-        Toggle("Instant Proximity Prompt")
-        Toggle("Expand Map")
         Toggle("Anti AFK")
+        Action("Bring Anvil to Workshop", function()
+            local cf = FindWorldCFrame("ToolWorkshop")
+            if not cf then
+                Notify("ToolWorkshop not found")
+                return
+            end
+            local n = MoveItems({"Anvil Back", "Anvil Base", "Anvil Front"}, cf + Vector3.new(0, 4, 0))
+            Notify("Anvil parts moved: " .. n)
+        end)
 
     elseif tab == "Tree" then
         Section("Tree Visuals")
@@ -1361,6 +1934,7 @@ render = function()
             Lighting.ClockTime = originalTime
             Lighting.Brightness = originalBrightness
             Lighting.FogEnd = originalFog
+            SetFullBright(false)
             Weather("Clear")
         end)
 
@@ -1383,7 +1957,8 @@ render = function()
             if name == "" then return end
             state.SelectedConfig = name
             configs[name] = SafeCloneTable(state)
-            Notify("Session config created")
+            SaveConfigs()
+            Notify(canFS and "Config saved to file" or "Session config created")
             render()
         end)
 
@@ -1400,6 +1975,7 @@ render = function()
             local cfg = configs[state.SelectedConfig]
             if cfg then
                 state = SafeCloneTable(cfg)
+                StopFly()
                 ApplyAppearance()
                 render()
                 Notify("Config loaded")
@@ -1410,6 +1986,7 @@ render = function()
             local name = state.SelectedConfig
             if configs[name] then
                 configs[name] = SafeCloneTable(state)
+                SaveConfigs()
                 Notify("Config updated")
             end
         end)
@@ -1417,6 +1994,7 @@ render = function()
         Action("Delete Config", function()
             local name = state.SelectedConfig
             if name then configs[name] = nil end
+            SaveConfigs()
             state.SelectedConfig = "-- no configs --"
             render()
         end)
@@ -1425,7 +2003,7 @@ render = function()
             render()
         end)
 
-        Info("Storage", "Session only")
+        Info("Storage", canFS and "Saved to executor workspace file" or "Session only (no file access)")
 
         Section("Interface")
         Dropdown("Toggle UI Key", "UIKey", {"RightShift", "LeftShift", "F4", "Insert"}, "RightShift")
@@ -1433,6 +2011,7 @@ render = function()
             scale.Scale = v
         end)
         Toggle("Notifications", "Notifications", true)
+        Toggle("Startup Animation", "Startup Animation", true)
         Action("Center Window", function()
             win.Position = UDim2.fromScale(.5, .5)
         end)
@@ -1471,7 +2050,7 @@ render = function()
         end)
 
         Section("About")
-        Info("NightWanderer HUB V4.0", "Created by NightWanderer")
+        Info("NightWanderer HUB V4.1", "Created by NightWanderer")
         Info("Safe Startup Build", "UI, movement, preview and settings")
     end
 
@@ -1557,9 +2136,13 @@ local renderConnection = Run.RenderStepped:Connect(function(dt)
     local hrp = GetHRP()
 
     if h then
-        h.WalkSpeed = math.clamp(tonumber(Get("WalkSpeed", 27)) or 27, 27, 430)
-        h.UseJumpPower = true
-        h.JumpPower = math.clamp(tonumber(Get("JumpPower", 27)) or 27, 27, 320)
+        if Get("Auto WalkSpeed", false) then
+            h.WalkSpeed = math.clamp(tonumber(Get("WalkSpeed", 16)) or 16, 16, 430)
+        end
+        if Get("Auto JumpPower", false) then
+            h.UseJumpPower = true
+            h.JumpPower = math.clamp(tonumber(Get("JumpPower", 50)) or 50, 50, 320)
+        end
     end
 
     if Get("Fly Toggle", false) and hrp and flyBV and flyBG then
@@ -1572,6 +2155,9 @@ local renderConnection = Run.RenderStepped:Connect(function(dt)
             if UIS:IsKeyDown(Enum.KeyCode.A) then dir -= cam.CFrame.RightVector end
             if UIS:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.new(0, 1, 0) end
             if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then dir -= Vector3.new(0, 1, 0) end
+            if flyUp then dir += Vector3.new(0, 1, 0) end
+            if flyDown then dir -= Vector3.new(0, 1, 0) end
+            if h and not UIS.KeyboardEnabled then dir += h.MoveDirection end
 
             local spd = math.clamp(tonumber(Get("FlySpeed", 100)) or 100, 30, 500)
             flyBV.Velocity = (dir.Magnitude > 0) and (dir.Unit * spd) or Vector3.zero
@@ -1580,7 +2166,9 @@ local renderConnection = Run.RenderStepped:Connect(function(dt)
     end
 
     if state.RGB then
-        outline.Color = Color3.fromHSV(os.clock() % 5 / 5, .9, 1)
+        local rgb = Color3.fromHSV(os.clock() % 5 / 5, .9, 1)
+        outline.Color = rgb
+        accentBar.BackgroundColor3 = rgb
     else
         outline.Color = Accent()
     end
@@ -1611,14 +2199,150 @@ gui.Destroying:Connect(function()
     steppedConnection:Disconnect()
     renderConnection:Disconnect()
     charConnection:Disconnect()
+    for _, c in ipairs(connections) do c:Disconnect() end
+    SetFullBright(false)
+    SetClean(false)
+    SetBigTrees(false)
     previews:Destroy()
 end)
+
+----------------------------------------------------------------------
+-- АНІМАЦІЯ ЗАПУСКУ
+----------------------------------------------------------------------
+local function PlayIntro()
+    local accent = Accent()
+
+    local overlay = CreateObj("Frame", gui, {
+        Size = UDim2.fromScale(1, 1),
+        BackgroundColor3 = C(10, 10, 15),
+        BorderSizePixel = 0,
+        ZIndex = 500,
+    })
+
+    local glow = CreateObj("Frame", overlay, {
+        AnchorPoint = Vector2.new(.5, .5),
+        Position = UDim2.fromScale(.5, .46),
+        Size = UDim2.fromOffset(0, 0),
+        BackgroundColor3 = accent,
+        BackgroundTransparency = .85,
+        BorderSizePixel = 0,
+        ZIndex = 500,
+    })
+    CreateObj("UICorner", glow, {CornerRadius = UDim.new(1, 0)})
+
+    local title = CreateObj("TextLabel", overlay, {
+        AnchorPoint = Vector2.new(.5, .5),
+        Position = UDim2.fromScale(.5, .42),
+        Size = UDim2.fromOffset(460, 60),
+        BackgroundTransparency = 1,
+        Text = "NightWanderer HUB",
+        TextColor3 = accent,
+        Font = Enum.Font.GothamBold,
+        TextSize = 34,
+        TextTransparency = 1,
+        ZIndex = 502,
+    })
+    local titleScale = CreateObj("UIScale", title, {Scale = .6})
+
+    local sub = CreateObj("TextLabel", overlay, {
+        AnchorPoint = Vector2.new(.5, .5),
+        Position = UDim2.fromScale(.5, .49),
+        Size = UDim2.fromOffset(460, 24),
+        BackgroundTransparency = 1,
+        Text = "V4.1",
+        TextColor3 = white,
+        Font = Enum.Font.GothamMedium,
+        TextSize = 16,
+        TextTransparency = 1,
+        ZIndex = 502,
+    })
+
+    local barBg = CreateObj("Frame", overlay, {
+        AnchorPoint = Vector2.new(.5, .5),
+        Position = UDim2.fromScale(.5, .58),
+        Size = UDim2.fromOffset(260, 6),
+        BackgroundColor3 = C(45, 45, 55),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ZIndex = 502,
+    })
+    Round(barBg, 3)
+
+    local barFill = CreateObj("Frame", barBg, {
+        Size = UDim2.fromScale(0, 1),
+        BackgroundColor3 = accent,
+        BorderSizePixel = 0,
+        ZIndex = 503,
+    })
+    Round(barFill, 3)
+
+    local status = CreateObj("TextLabel", overlay, {
+        AnchorPoint = Vector2.new(.5, .5),
+        Position = UDim2.fromScale(.5, .63),
+        Size = UDim2.fromOffset(460, 20),
+        BackgroundTransparency = 1,
+        Text = "",
+        TextColor3 = C(170, 170, 180),
+        Font = Enum.Font.Gotham,
+        TextSize = 13,
+        TextTransparency = 1,
+        ZIndex = 502,
+    })
+
+    local function alive() return gui.Parent ~= nil and overlay.Parent ~= nil end
+
+    -- поява
+    Tween(glow, .9, {Size = UDim2.fromOffset(340, 340)})
+    Tween(title, .6, {TextTransparency = 0})
+    Tween(titleScale, .6, {Scale = 1})
+    task.wait(.35)
+    if not alive() then return end
+    Tween(sub, .5, {TextTransparency = 0})
+    Tween(status, .5, {TextTransparency = 0})
+    Tween(barBg, .4, {BackgroundTransparency = 0})
+
+    -- завантаження
+    local steps = {
+        {"Loading interface...", .3},
+        {"Preparing features...", .6},
+        {"Applying theme...", .85},
+        {"Ready", 1},
+    }
+    for _, st in ipairs(steps) do
+        if not alive() then return end
+        status.Text = st[1]
+        Tween(barFill, .35, {Size = UDim2.fromScale(st[2], 1)})
+        task.wait(.4)
+    end
+
+    task.wait(.15)
+
+    -- зникнення
+    Tween(overlay, .5, {BackgroundTransparency = 1})
+    Tween(glow, .5, {BackgroundTransparency = 1, Size = UDim2.fromOffset(520, 520)})
+    Tween(title, .5, {TextTransparency = 1})
+    Tween(sub, .5, {TextTransparency = 1})
+    Tween(status, .5, {TextTransparency = 1})
+    Tween(barBg, .5, {BackgroundTransparency = 1})
+    Tween(barFill, .5, {BackgroundTransparency = 1})
+    task.wait(.5)
+    if overlay.Parent then overlay:Destroy() end
+end
 
 local okRender, errRender = pcall(render)
 if not okRender then
     warn("NightWanderer V4 render error: " .. tostring(errRender))
 else
-    ShowWindow()
-    Notify("NightWanderer HUB V4.0 started")
-    print("NightWanderer HUB V4.0 started")
+    print("NightWanderer HUB V4.1 started")
+    task.spawn(function()
+        if Get("Startup Animation", true) then
+            win.Visible = false
+            nw.Visible = false
+            PlayIntro()
+        end
+        if gui.Parent then
+            ShowWindow()
+            Notify("NightWanderer HUB V4.1 started")
+        end
+    end)
 end
