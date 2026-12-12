@@ -805,7 +805,7 @@ local function StartFly()
     flyBG.Parent = hrp
 end
 
-player.CharacterAdded:Connect(StopFly)
+local charConnection = player.CharacterAdded:Connect(StopFly)
 
 ----------------------------------------------------------------------
 -- КАТЕГОРІЇ ТА ЛОКАЛЬНЕ ПРЕВ'Ю
@@ -1267,7 +1267,7 @@ render = function()
         Section("Tree Builder")
         Dropdown("Shape", "Shape", shapes, "Circle")
         Slider("Spacing", "Spacing", 1, 100, 1)
-        Slider("Size", "Size", 20, 1000, 20)
+        Slider("Size", "Size", 1, 80, 20)
         Input("Height", "Height", 4, true)
         Dropdown("Speed", "TreeSpeed", {"Instant", "Fast", "Normal", "Slow"}, "Instant")
         Dropdown("Origin", "Origin", {"Center", "Player", "Last Planted"}, "Center")
@@ -1596,8 +1596,7 @@ local renderConnection = Run.RenderStepped:Connect(function(dt)
         if statsLabel and statsLabel.Parent then
             statsLabel.Text = "FPS: " .. fps
                 .. "   |   Players: " .. #Players:GetPlayers()
-                .. "
-Session: " .. math.floor(os.clock() - startTime) .. " sec"
+                .. "\nSession: " .. math.floor(os.clock() - startTime) .. " sec"
         end
         frames = 0
         elapsed = 0
@@ -1611,6 +1610,7 @@ gui.Destroying:Connect(function()
     keyConnection:Disconnect()
     steppedConnection:Disconnect()
     renderConnection:Disconnect()
+    charConnection:Disconnect()
     previews:Destroy()
 end)
 
